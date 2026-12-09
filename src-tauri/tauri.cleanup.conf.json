@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "externalBin": ["binaries/wordflow-cleanup"]
+    "externalBin": ["binaries/wordflow-cleanup", "binaries/wordflow-speech"]
   }
 }

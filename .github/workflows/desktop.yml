@@ -79,6 +79,13 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets
+      # The same goes for the speech helper, which is transcribe.cpp bindings.
+      - name: Speech helper (format, clippy)
+        if: runner.os == 'Linux'
+        working-directory: speech-worker
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets
 
   audit:
     name: Dependency audit
@@ -98,6 +105,9 @@ jobs:
         run: cargo audit
       - name: cargo audit (cleanup helper)
         working-directory: cleanup-worker
+        run: cargo audit
+      - name: cargo audit (speech helper)
+        working-directory: speech-worker
         run: cargo audit
 
   bundle:
@@ -150,8 +160,9 @@ jobs:
             config.bundle.createUpdaterArtifacts = true;
             fs.writeFileSync(path, JSON.stringify(config, null, 2));
           ' "${GITHUB_REF_NAME#v}"
-      # Runs built-in cleanup models. Bundled next to the app by tauri.cleanup.conf.json.
-      - name: Build the cleanup helper
+      # They run built-in cleanup models, Granite Speech and Cohere Transcribe.
+      # Bundled next to the app by tauri.cleanup.conf.json.
+      - name: Build the helper programs
         env:
           RUSTFLAGS: ""
           # The helper only loads local models, so llama.cpp needs no HTTPS.

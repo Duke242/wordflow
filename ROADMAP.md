@@ -34,6 +34,7 @@ The engineering checklist for WordFlow.
 - [x] Granite Speech 4.1 2B (6 languages), through llama.cpp in the helper program: about half Parakeet's errors on LibriSpeech test-other, with transcripts it isn't sure of dropped so silence pastes nothing
 - [x] Neural Engine acceleration for Whisper on Apple Silicon (15–30% faster; optional for Turbo)
 - [x] Transcribe while recording, at pauses, so only the last few seconds are left on release
+- [x] Cohere Transcribe 2 and its Nano (14 languages), through transcribe.cpp in a second helper program: about 30x and 85x real time on an M1 Max
 - [ ] Parakeet on the Neural Engine (CoreML through ONNX Runtime was 3–4x slower than CPU)
 
 ### App

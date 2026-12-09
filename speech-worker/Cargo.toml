@@ -1,0 +1,30 @@
+[package]
+name = "wordflow-speech"
+version = "2.0.0"
+description = "Runs WordFlow's transcribe.cpp speech models, in their own process"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+# A separate program, not part of the app binary or the cleanup helper:
+# whisper.cpp, llama.cpp and transcribe.cpp each bundle their own, different
+# version of ggml, and only one copy of its symbols survives linking. See README.md.
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+transcribe-cpp = { version = "0.6", default-features = false }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "0.6", default-features = false, features = ["metal"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

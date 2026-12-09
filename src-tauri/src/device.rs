@@ -90,8 +90,12 @@ fn apple_silicon_generation(chip: &str) -> Option<u32> {
 
 /// Picks the model that best balances speed and accuracy for dictation on this machine.
 pub fn recommend(device: &DeviceInfo, language: &str) -> Recommendation {
+    // Cohere Transcribe is left to the user to pick: its scores come from
+    // published benchmarks and a few clips on Apple Silicon, not from the
+    // dictation tests the other models' do, and its helper has no GPU build
+    // for Windows or Linux yet.
     let candidates: Vec<&ModelInfo> = crate::models::available()
-        .filter(|m| m.supports_language(language))
+        .filter(|m| m.supports_language(language) && m.engine != EngineKind::Cohere)
         .collect();
     let fits: Vec<&ModelInfo> = candidates
         .iter()

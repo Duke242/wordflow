@@ -5,6 +5,8 @@
 //! - Parakeet: ONNX exports of NVIDIA's Parakeet TDT, one folder of files.
 //! - Granite: IBM's Granite Speech as GGUF, a language model and its audio
 //!   projector in one folder, run by the llama.cpp helper (see `helper.rs`).
+//! - Cohere: Cohere Transcribe 2 as GGUF, one file each, run by the
+//!   transcribe.cpp helper (see `helper.rs`).
 //! - Llama: GGUF language models for transcript cleanup, one file each, run
 //!   by the cleanup helper (see `cleanup.rs`). They have their own catalog, so
 //!   they never show up as speech models.
@@ -57,6 +59,11 @@ pub const GRANITE_FILES: [&str; 2] = ["granite-speech-4.1-2b-Q8_0.gguf", "mmproj
 /// Languages Granite Speech 4.1 transcribes.
 const GRANITE_LANGUAGES: &[&str] = &["de", "en", "es", "fr", "ja", "pt"];
 
+/// Languages Cohere Transcribe 2 transcribes.
+pub const COHERE_LANGUAGES: &[&str] = &[
+    "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+];
+
 /// Languages Parakeet TDT v3 transcribes.
 const PARAKEET_V3_LANGUAGES: &[&str] = &[
     "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt",
@@ -70,6 +77,8 @@ pub enum EngineKind {
     Parakeet,
     /// Granite Speech, run through llama.cpp by the helper program.
     Granite,
+    /// Cohere Transcribe, run through transcribe.cpp by the speech helper program.
+    Cohere,
     /// A language model for transcript cleanup, run through llama.cpp.
     Llama,
 }
@@ -80,10 +89,10 @@ pub struct ModelInfo {
     pub id: &'static str,
     pub name: &'static str,
     pub engine: EngineKind,
-    /// Whisper and Llama: the file name. Parakeet and Granite: the folder name.
+    /// Whisper, Cohere and Llama: the file name. Parakeet and Granite: the folder name.
     #[serde(skip)]
     pub file: &'static str,
-    /// Hugging Face repo for Parakeet, Granite and Llama files.
+    /// Hugging Face repo for Parakeet, Granite, Cohere and Llama files.
     #[serde(skip)]
     pub repo: &'static str,
     /// Parakeet and Granite: the files in the folder.
@@ -166,6 +175,34 @@ pub const CATALOG: &[ModelInfo] = &[
         speed: 7.8,
         accuracy: 9.8,
         min_ram_gb: 8,
+        ..WHISPER
+    },
+    ModelInfo {
+        id: "cohere-transcribe-2",
+        name: "Cohere Transcribe 2",
+        engine: EngineKind::Cohere,
+        file: "cohere-transcribe-2.0-Q8_0.gguf",
+        repo: "handy-computer/cohere-transcribe-2.0-gguf",
+        size_mb: 2243,
+        languages: Some(COHERE_LANGUAGES),
+        description: "Very accurate and fast. English and 13 more languages, Chinese, Japanese and Arabic among them.",
+        speed: 9.0,
+        accuracy: 9.8,
+        min_ram_gb: 8,
+        ..WHISPER
+    },
+    ModelInfo {
+        id: "cohere-transcribe-2-nano",
+        name: "Cohere Transcribe 2 Nano",
+        engine: EngineKind::Cohere,
+        file: "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        repo: "handy-computer/cohere-transcribe-2.0-nano-gguf",
+        size_mb: 503,
+        languages: Some(COHERE_LANGUAGES),
+        description: "The fastest model here on Apple Silicon. A small download, with the same 14 languages.",
+        speed: 9.7,
+        accuracy: 9.5,
+        min_ram_gb: 4,
         ..WHISPER
     },
     ModelInfo {
@@ -344,12 +381,14 @@ fn find_any(id: &str) -> Option<&'static ModelInfo> {
 pub const PARAKEET: bool = cfg!(parakeet);
 
 impl ModelInfo {
-    /// Whether this build can run the model. Granite needs the helper program,
+    /// Whether this build can run the model. Granite and Cohere Transcribe each
+    /// need their helper program,
     /// which builds without it leave out.
     pub fn is_available(&self) -> bool {
         match self.engine {
             EngineKind::Parakeet => PARAKEET,
             EngineKind::Granite => crate::helper::worker_path().is_some(),
+            EngineKind::Cohere => crate::helper::TRANSCRIBE.path().is_some(),
             EngineKind::Whisper | EngineKind::Llama => true,
         }
     }
@@ -507,7 +546,7 @@ impl ModelStore {
                     zipped: false,
                 })
                 .collect(),
-            EngineKind::Llama => vec![Asset {
+            EngineKind::Cohere | EngineKind::Llama => vec![Asset {
                 url: format!(
                     "https://huggingface.co/{}/resolve/main/{}",
                     model.repo, model.file
@@ -531,7 +570,9 @@ impl ModelStore {
     /// Every file of the current download is in place.
     fn is_installed(&self, model: &ModelInfo) -> bool {
         match model.engine {
-            EngineKind::Whisper | EngineKind::Llama => self.dest(model).is_file(),
+            EngineKind::Whisper | EngineKind::Cohere | EngineKind::Llama => {
+                self.dest(model).is_file()
+            }
             EngineKind::Parakeet | EngineKind::Granite => {
                 let dir = self.dest(model);
                 folder_files(model).iter().all(|f| dir.join(f).is_file())
@@ -973,6 +1014,29 @@ mod tests {
     }
 
     #[test]
+    fn cohere_transcribe_downloads_one_file() {
+        // Not `find`: it's only available where the speech helper is built.
+        let model = CATALOG
+            .iter()
+            .find(|m| m.id == "cohere-transcribe-2-nano")
+            .unwrap();
+        let temp = TempStore::new();
+        let assets = temp.store.assets(model, true);
+        assert_eq!(assets.len(), 1);
+        assert_eq!(
+            assets[0].url,
+            "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q8_0.gguf"
+        );
+        assert_eq!(assets[0].dest, temp.store.path(model));
+        assert!(model.supports_language("ja"));
+        assert!(!model.supports_language("hi"));
+
+        assert!(!temp.store.is_ready(model));
+        temp.touch(model);
+        assert!(temp.store.is_ready(model));
+    }
+
+    #[test]
     fn language_support() {
         let v3 = find("parakeet-tdt-v3").unwrap();
         assert!(v3.supports_language("auto"));
@@ -1018,7 +1082,9 @@ mod tests {
         fn touch(&self, model: &ModelInfo) {
             let path = self.store.dest(model);
             match model.engine {
-                EngineKind::Whisper | EngineKind::Llama => std::fs::write(path, b"ggml").unwrap(),
+                EngineKind::Whisper | EngineKind::Cohere | EngineKind::Llama => {
+                    std::fs::write(path, b"ggml").unwrap()
+                }
                 EngineKind::Parakeet | EngineKind::Granite => {
                     std::fs::create_dir_all(&path).unwrap();
                     for file in folder_files(model) {

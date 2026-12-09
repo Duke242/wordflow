@@ -160,7 +160,7 @@ export interface InputDevice {
   isDefault: boolean;
 }
 
-export type EngineKind = "whisper" | "parakeet" | "granite" | "llama";
+export type EngineKind = "whisper" | "parakeet" | "granite" | "cohere" | "llama";
 
 export interface ModelStatus {
   id: string;

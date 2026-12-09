@@ -4,7 +4,9 @@
 //!   Engine for the encoder when the model's CoreML companion is downloaded.
 //! - Parakeet runs through ONNX Runtime.
 //! - Granite runs through llama.cpp, in the helper program.
+//! - Cohere Transcribe runs through transcribe.cpp, in the speech helper program.
 
+mod cohere;
 mod granite;
 #[cfg(parakeet)]
 mod parakeet;
@@ -19,6 +21,7 @@ use crate::models::{EngineKind, ModelInfo};
 enum Loaded {
     Whisper(whisper::Whisper),
     Granite(granite::Granite),
+    Cohere(cohere::Cohere),
     #[cfg(parakeet)]
     Parakeet(parakeet::Parakeet),
 }
@@ -44,6 +47,7 @@ impl Engine {
         let loaded = match model.engine {
             EngineKind::Whisper => Loaded::Whisper(whisper::Whisper::load(path)?),
             EngineKind::Granite => Loaded::Granite(granite::Granite::load(path)?),
+            EngineKind::Cohere => Loaded::Cohere(cohere::Cohere::load(path)?),
             #[cfg(parakeet)]
             EngineKind::Parakeet => Loaded::Parakeet(parakeet::Parakeet::load(path)?),
             #[cfg(not(parakeet))]
@@ -61,7 +65,8 @@ impl Engine {
     /// Transcribes 16 kHz mono audio. `language` is a Whisper code or "auto",
     /// which Whisper detects for each part of a longer dictation separated by
     /// pauses. Parakeet takes no language: v3 recognizes its 25 languages
-    /// without being told which, and Granite its 6. `prompt` (see `text::prompt`)
+    /// without being told which, and Granite its 6. Cohere Transcribe takes one
+    /// of its 14 and otherwise detects it. `prompt` (see `text::prompt`)
     /// is only used by Whisper: Parakeet has no way to take one, and Granite's
     /// keywords cost it punctuation and leaked into transcripts.
     pub fn transcribe(
@@ -73,6 +78,7 @@ impl Engine {
         match &mut self.loaded {
             Some((_, Loaded::Whisper(model))) => model.transcribe(samples, language, prompt),
             Some((_, Loaded::Granite(model))) => model.transcribe(samples),
+            Some((_, Loaded::Cohere(model))) => model.transcribe(samples, language),
             #[cfg(parakeet)]
             Some((_, Loaded::Parakeet(model))) => model.transcribe(samples),
             None => Err("No model loaded".into()),
