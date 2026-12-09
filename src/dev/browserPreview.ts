@@ -158,6 +158,8 @@ export function installBrowserPreview() {
   const models = [
     ["parakeet-tdt-v3", "Parakeet v3", "parakeet", 2550, 0, false, 25, 9.5, 9.4, false],
     ["granite-speech-4.1-2b", "Granite Speech 4.1", "granite", 3115, 0, false, 6, 7.8, 9.8, false],
+    ["cohere-transcribe-2", "Cohere Transcribe 2", "cohere", 2243, 0, false, 14, 9.0, 9.8, false],
+    ["cohere-transcribe-2-nano", "Cohere Transcribe 2 Nano", "cohere", 503, 0, false, 14, 9.7, 9.5, false],
     ["parakeet-tdt-v2", "Parakeet v2 (English)", "parakeet", 631, 0, true, 1, 9.8, 9.1, false],
     ["large-v3-turbo-q5", "Whisper Large v3 Turbo (compressed)", "whisper", 547, 1119, false, null, 7.5, 9.4, true],
     ["large-v3-turbo", "Whisper Large v3 Turbo", "whisper", 1624, 1119, false, null, 7.0, 9.5, false],

@@ -52,9 +52,9 @@ WordFlow is one app for macOS, Windows and Linux. It has two halves:
 │   ├── src/
 │   │   ├── commands.rs          Commands the interface can call
 │   │   ├── dictation.rs         Record → transcribe → paste, as a small state machine
-│   │   ├── audio.rs  engine/    Microphone capture and the Whisper, Parakeet and Granite engines
+│   │   ├── audio.rs  engine/    Microphone capture and the Whisper, Parakeet, Granite and Cohere engines
 │   │   ├── cleanup.rs           Optional transcript cleanup by a local language model
-│   │   ├── helper.rs            Starts and talks to the llama.cpp helper (cleanup-worker/)
+│   │   ├── helper.rs            Starts and talks to the helper programs (cleanup-worker/, speech-worker/)
 │   │   ├── text.rs  spoken/     Rule-based tidying: dictionary, voice commands, corrections, formatting
 │   │   ├── snippets.rs  sync.rs Snippets, and sharing them and the dictionary through a folder
 │   │   ├── meeting/             Meeting notes: capture, live transcript, storage, summaries
@@ -64,6 +64,7 @@ WordFlow is one app for macOS, Windows and Linux. It has two halves:
 │   │       ├── macos/  windows/  linux/
 │   └── examples/                transcribe_wav.rs and clean_text.rs: try models without the UI
 ├── cleanup-worker/              Helper program that runs built-in cleanup models (llama.cpp)
+├── speech-worker/               Helper program that runs Cohere Transcribe (transcribe.cpp)
 ├── ROADMAP.md                   What's done and what's next
 └── scripts/                     release.mjs (maintainers), build-cleanup-worker.mjs
 ```
@@ -191,7 +192,7 @@ All commands run from the repo root. The first time, run:
 npm run setup
 ```
 
-It checks your tools, installs dependencies, builds the cleanup helper and starts the app. After that, start the app with:
+It checks your tools, installs dependencies, builds the helper programs and starts the app. After that, start the app with:
 
 ```bash
 npm run app
@@ -313,7 +314,7 @@ cargo run --release --example transcribe_wav -- download parakeet-tdt-v3 ./bench
 cargo run --release --example transcribe_wav -- parakeet-tdt-v3 ./bench-models clip.wav 3
 ```
 
-Model ids are in `src/models.rs` (`parakeet-tdt-v3`, `base-en`, `large-v3-turbo`…). Granite runs in the helper program, so build it first (`cargo build --release` in `cleanup-worker/`) and point release builds at it with `WORDFLOW_CLEANUP_WORKER=../cleanup-worker/target/release/wordflow-cleanup`. Include before and after numbers in any pull request that's meant to make transcription faster.
+Model ids are in `src/models.rs` (`parakeet-tdt-v3`, `base-en`, `large-v3-turbo`…). Granite runs in the helper program, so build it first (`cargo build --release` in `cleanup-worker/`) and point release builds at it with `WORDFLOW_CLEANUP_WORKER=../cleanup-worker/target/release/wordflow-cleanup`. Cohere Transcribe (`cohere-transcribe-2`, `cohere-transcribe-2-nano`) runs in its own helper: build `speech-worker/` the same way and use `WORDFLOW_SPEECH_WORKER=../speech-worker/target/release/wordflow-speech`. Include before and after numbers in any pull request that's meant to make transcription faster.
 
 ### Try cleanup models and prompts
 

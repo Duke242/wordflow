@@ -4,7 +4,7 @@ The helper program behind AI cleanup's built-in models and the Granite Speech mo
 
 ## Why it's a separate program
 
-The app already contains whisper.cpp for speech. whisper.cpp and llama.cpp each bundle their own copy of ggml, the library underneath both, and the copies are different versions. Linked into one binary, the linker keeps one copy's symbols and drops the other's without an error, so one of the two engines would run against code it wasn't built for. In a separate process each has its own ggml.
+The app already contains whisper.cpp for speech. whisper.cpp and llama.cpp each bundle their own copy of ggml, the library underneath both, and the copies are different versions. Linked into one binary, the linker keeps one copy's symbols and drops the other's without an error, so one of the two engines would run against code it wasn't built for. In a separate process each has its own ggml. Cohere Transcribe's helper, [`speech-worker/`](../speech-worker/README.md), is separate from this one for the same reason: transcribe.cpp bundles a third.
 
 It has other benefits:
 

@@ -25,12 +25,12 @@ curl -fsSL https://raw.githubusercontent.com/Duke242/wordflow/main/scripts/boots
 Otherwise, WordFlow requires Node 22+, a current stable Rust toolchain and CMake. On Linux, also install the system libraries listed in `.github/actions/setup-desktop-build/action.yml`.
 
 ```sh
-npm run setup      # first time: install, build the cleanup helper and start the app
+npm run setup      # first time: install, build the helper programs and start the app
 npm run app        # run with live reload
 npm run app:build  # build installers into src-tauri/target/release/bundle
 ```
 
-AI cleanup's built-in models run in a separate helper, [`cleanup-worker/`](cleanup-worker/README.md). Run `cargo build --release` there once and `npm run app` picks it up; without it, cleanup only works through a local server or a cloud API.
+AI cleanup's built-in models run in a separate helper, [`cleanup-worker/`](cleanup-worker/README.md). Run `cargo build --release` there once and `npm run app` picks it up; without it, cleanup only works through a local server or a cloud API. Cohere Transcribe runs in a second helper, [`speech-worker/`](speech-worker/README.md), built the same way; without it, those models aren't offered.
 
 ### Preview in the browser
 
@@ -81,3 +81,4 @@ Release builds take their version from the tag and include signed update package
 | `src-tauri/src/` | App core: audio, transcription, dictation, paste, history, models, cleanup. |
 | `src-tauri/src/platform/` | OS-specific code, one folder per OS with the same functions. |
 | `cleanup-worker/` | Helper that runs built-in cleanup models with llama.cpp. |
+| `speech-worker/` | Helper that runs Cohere Transcribe with transcribe.cpp. |

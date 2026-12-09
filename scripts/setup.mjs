@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Gets a fresh checkout running in one step: checks the tools you need,
-// installs dependencies, builds the cleanup helper and starts the app.
+// installs dependencies, builds the helper programs and starts the app.
 //
 //   npm run setup                 everything, then start the app
 //   npm run setup -- --no-start   everything except starting the app
-//   npm run setup -- --no-worker  skip the cleanup helper (cleanup then needs a local server or cloud API)
+//   npm run setup -- --no-worker  skip the helpers (cleanup then needs a local server or cloud API, and
+//                                 Granite and Cohere Transcribe aren't offered)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -60,6 +61,8 @@ run("npm", ["ci"]);
 if (!args.has("--no-worker")) {
   step("Building the cleanup helper (the first build takes a few minutes)");
   run("cargo", ["build", "--release"], join(root, "cleanup-worker"));
+  step("Building the speech helper");
+  run("cargo", ["build", "--release"], join(root, "speech-worker"));
 }
 
 if (args.has("--no-start")) {

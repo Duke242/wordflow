@@ -40,5 +40,6 @@ runs:
         workspaces: |
           src-tauri -> target
           cleanup-worker -> target
+          speech-worker -> target
         # Keep lint/test and release caches apart; they build different profiles.
         key: ${{ github.job }}

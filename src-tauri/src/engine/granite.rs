@@ -130,7 +130,7 @@ fn start(model: &Path, projector: &Path) -> Result<Worker, String> {
 
 /// `samples` split into parts of at most `MAX_PART`, each cut at its quietest
 /// frame near the end so words aren't split.
-fn parts(samples: &[f32]) -> Vec<std::ops::Range<usize>> {
+pub(super) fn parts(samples: &[f32]) -> Vec<std::ops::Range<usize>> {
     let mut parts = Vec::new();
     let mut start = 0;
     while samples.len() - start > MAX_PART {

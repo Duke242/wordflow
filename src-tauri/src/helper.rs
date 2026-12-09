@@ -1,10 +1,15 @@
-//! The `wordflow-cleanup` helper program (cleanup-worker/), which runs llama.cpp
-//! models in their own process: cleanup models for `cleanup`, and Granite Speech
-//! for `engine`. It's separate because whisper.cpp and llama.cpp each bundle a
-//! different version of ggml, and only one copy survives linking into one
-//! binary. It also keeps a crash or hang in a model away from the app.
+//! The helper programs, which run models in their own process:
 //!
-//! Requests and replies are one JSON object per line on its stdin and stdout.
+//! - `wordflow-cleanup` (cleanup-worker/) runs llama.cpp models: cleanup models
+//!   for `cleanup`, and Granite Speech for `engine`.
+//! - `wordflow-speech` (speech-worker/) runs transcribe.cpp speech models, such
+//!   as Cohere Transcribe 2, for `engine`.
+//!
+//! They're separate because whisper.cpp, llama.cpp and transcribe.cpp each
+//! bundle a different version of ggml, and only one copy survives linking into
+//! one binary. It also keeps a crash or hang in a model away from the app.
+//!
+//! Requests and replies are one JSON object per line on their stdin and stdout.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -17,29 +22,61 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-const WORKER_NAME: &str = "wordflow-cleanup";
+/// A helper program.
+#[derive(Debug)]
+pub struct Program {
+    name: &'static str,
+    /// Its source folder, next to src-tauri.
+    folder: &'static str,
+    /// An environment variable that says where it is.
+    path_var: &'static str,
+}
 
-/// Where the helper program is: next to the app's own executable once
-/// installed, or in the cleanup-worker build folder while developing.
-/// `WORDFLOW_CLEANUP_WORKER` overrides both.
+/// Runs llama.cpp models.
+pub const LLAMA: Program = Program {
+    name: "wordflow-cleanup",
+    folder: "cleanup-worker",
+    path_var: "WORDFLOW_CLEANUP_WORKER",
+};
+
+/// Runs transcribe.cpp speech models.
+pub const TRANSCRIBE: Program = Program {
+    name: "wordflow-speech",
+    folder: "speech-worker",
+    path_var: "WORDFLOW_SPEECH_WORKER",
+};
+
+impl Program {
+    /// Where the program is: next to the app's own executable once installed,
+    /// or in its build folder while developing. Its environment variable
+    /// overrides both.
+    pub fn path(&self) -> Option<PathBuf> {
+        if let Some(path) = std::env::var_os(self.path_var) {
+            return Some(PathBuf::from(path));
+        }
+        let file = format!("{}{}", self.name, std::env::consts::EXE_SUFFIX);
+        let mut candidates = Vec::new();
+        if let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        {
+            candidates.push(dir.join(&file));
+        }
+        if cfg!(debug_assertions) {
+            let target = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join(self.folder)
+                .join("target");
+            candidates.push(target.join("release").join(&file));
+            candidates.push(target.join("debug").join(&file));
+        }
+        candidates.into_iter().find(|path| path.is_file())
+    }
+}
+
+/// Where the llama.cpp helper is, if this build has it.
 pub fn worker_path() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("WORDFLOW_CLEANUP_WORKER") {
-        return Some(PathBuf::from(path));
-    }
-    let file = format!("{WORKER_NAME}{}", std::env::consts::EXE_SUFFIX);
-    let mut candidates = Vec::new();
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-    {
-        candidates.push(dir.join(&file));
-    }
-    if cfg!(debug_assertions) {
-        let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cleanup-worker/target");
-        candidates.push(target.join("release").join(&file));
-        candidates.push(target.join("debug").join(&file));
-    }
-    candidates.into_iter().find(|path| path.is_file())
+    LLAMA.path()
 }
 
 #[derive(Deserialize)]
@@ -68,8 +105,14 @@ pub struct Worker {
 }
 
 impl Worker {
+    /// Starts the llama.cpp helper.
     pub fn spawn(id: u64, role: &'static str) -> Result<Self, String> {
-        let path = worker_path()
+        Self::spawn_program(&LLAMA, id, role)
+    }
+
+    pub fn spawn_program(program: &Program, id: u64, role: &'static str) -> Result<Self, String> {
+        let path = program
+            .path()
             .ok_or_else(|| format!("This build of WordFlow doesn't include the {role} helper"))?;
         let mut command = Command::new(&path);
         command
