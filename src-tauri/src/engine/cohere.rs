@@ -82,7 +82,8 @@ impl Cohere {
             language,
         };
         let seconds = samples.len() as u64 / RATE + 1;
-        let timeout = Duration::from_secs(20 + 2 * seconds);
+        // Generous: without a GPU the larger model can be slower than speech.
+        let timeout = Duration::from_secs(30 + 4 * seconds);
         self.worker
             .call(&request, timeout)
             .map(|text| text.trim().to_string())

@@ -29,7 +29,19 @@ const HELPERS = [
   ["speech-worker", "wordflow-speech"],
 ];
 
-const run = (command, args, cwd = desktop) => execFileSync(command, args, { cwd, stdio: "inherit" });
+const run = (command, args, cwd = desktop, env = process.env) =>
+  execFileSync(command, args, { cwd, env, stdio: "inherit" });
+
+/**
+ * Off macOS, transcribe.cpp tunes itself to the CPU it's built on unless told
+ * not to, and an installer built on a newer CPU would crash on an older one.
+ * Without that, x86 builds need AVX2, like llama.cpp's. On macOS the crate
+ * already builds for every Mac.
+ */
+function buildEnv(triple) {
+  if (triple.includes("apple") || process.env.TRANSCRIBE_CMAKE_ARGS) return process.env;
+  return { ...process.env, TRANSCRIBE_CMAKE_ARGS: "-DGGML_NATIVE=OFF" };
+}
 
 const args = process.argv.slice(2);
 const targetIndex = args.indexOf("--target");
@@ -48,7 +60,7 @@ if (!target) {
 /** Builds a helper for one Rust target and copies the binary into src-tauri/binaries. */
 function build(folder, name, triple) {
   const worker = join(desktop, folder);
-  run("cargo", ["build", "--release", "--locked", "--target", triple], worker);
+  run("cargo", ["build", "--release", "--locked", "--target", triple], worker, buildEnv(triple));
   const exe = triple.includes("windows") ? ".exe" : "";
   const dest = join(binaries, `${name}-${triple}${exe}`);
   copyFileSync(join(worker, "target", triple, "release", `${name}${exe}`), dest);
